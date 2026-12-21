@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  university         String
+  faculty            String?
+  department         String?
+  name               String?
+  age                Int?
+  bio                String?
+  intentMode         String   @default("DATING") // DATING | STUDY_COFFEE | EVENT_BUDDY
+  hideSameDepartment Boolean  @default(true)
+  interests          String[] @default([])
+  photos             String[] @default([])
+  promptQuestion     String?
+  promptAnswer       String?
+  isVerified         Boolean  @default(false)
+  isOnboarded        Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  swipesSent     Swipe[]      @relation("SwipesSent")
+  swipesReceived Swipe[]      @relation("SwipesReceived")
+  matchesAsA     Match[]      @relation("MatchesAsA")
+  matchesAsB     Match[]      @relation("MatchesAsB")
+  messagesSent   Message[]
+  campusNotes    CampusNote[]
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model Swipe {
+  id         String   @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  direction  String   // LEFT | RIGHT | SUPER
+  createdAt  DateTime @default(now())
+
+  fromUser User @relation("SwipesSent", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User @relation("SwipesReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+}
+
+model Match {
+  id        String   @id @default(cuid())
+  userAId   String
+  userBId   String
+  createdAt DateTime @default(now())
+
+  userA    User      @relation("MatchesAsA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User      @relation("MatchesAsB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([userAId, userBId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  matchId   String
+  senderId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([matchId])
+}
+
+model CampusNote {
+  id         String   @id @default(cuid())
+  userId     String
+  university String
+  spot       String
+  content    String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([university])
+}
