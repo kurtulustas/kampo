@@ -18,6 +18,13 @@ model User {
   bio                String?
   role               String    @default("USER") // USER | ADMIN
   isBanned           Boolean   @default(false)
+  isPremium          Boolean   @default(false)
+  coins              Int       @default(0)
+  activeCrown        String?
+  activeFrame        String?
+  activeBadge        String?
+  ownedItems         String[]  @default([])
+  boostedUntil       DateTime?
   intentMode         String    @default("DATING") // DATING | STUDY_COFFEE | EVENT_BUDDY
   hideSameDepartment Boolean   @default(true)
   interests          String[]  @default([])
@@ -99,6 +106,7 @@ model CampusNote {
   university String
   spot       String
   content    String
+  isGolden   Boolean  @default(false)
   createdAt  DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

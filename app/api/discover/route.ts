@@ -62,6 +62,17 @@ export async function GET(req: NextRequest) {
       return true;
     });
 
+    // Spotlight Boost aktif olanlar ve VIP'ler en üstte çıkar
+    const now = Date.now();
+    filtered.sort((a, b) => {
+      const aBoost = a.boostedUntil && new Date(a.boostedUntil).getTime() > now ? 1 : 0;
+      const bBoost = b.boostedUntil && new Date(b.boostedUntil).getTime() > now ? 1 : 0;
+      if (aBoost !== bBoost) return bBoost - aBoost;
+      const aVip = a.isPremium || a.role === "ADMIN" ? 1 : 0;
+      const bVip = b.isPremium || b.role === "ADMIN" ? 1 : 0;
+      return bVip - aVip;
+    });
+
     const myInterests = new Set(currentUser?.interests || []);
     const enriched = filtered.map((person) => {
       const common = person.interests.filter((tag) => myInterests.has(tag));

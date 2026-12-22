@@ -26,11 +26,21 @@ export async function GET(req: NextRequest) {
 
     const notes = await prisma.campusNote.findMany({
       where: { university },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ isGolden: "desc" }, { createdAt: "desc" }],
       take: 30,
       include: {
         user: {
-          select: { id: true, name: true, department: true, role: true, photos: true },
+          select: {
+            id: true,
+            name: true,
+            department: true,
+            role: true,
+            photos: true,
+            isPremium: true,
+            activeCrown: true,
+            activeFrame: true,
+            activeBadge: true,
+          },
         },
       },
     });
@@ -58,6 +68,7 @@ export async function POST(req: NextRequest) {
     const spot =
       typeof body?.spot === "string" && body.spot.trim() ? body.spot.trim() : "Merkez Kampüs";
     const content = typeof body?.content === "string" ? body.content.trim() : "";
+    const wantGolden = Boolean(body?.isGolden);
 
     if (content.length < 1 || content.length > 240) {
       return NextResponse.json(
@@ -66,16 +77,41 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const isAdminOrVip = user.role === "ADMIN" || user.isPremium;
+    if (wantGolden && !isAdminOrVip) {
+      if (user.coins < 30) {
+        return NextResponse.json(
+          { error: "Altın Not için 30 Kampo Coin gerekli (VIP ve Adminlere ücretsiz)." },
+          { status: 400 }
+        );
+      }
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { coins: { decrement: 30 } },
+      });
+    }
+
     const note = await prisma.campusNote.create({
       data: {
         userId: user.id,
         university: user.university,
         spot,
         content,
+        isGolden: wantGolden,
       },
       include: {
         user: {
-          select: { id: true, name: true, department: true, role: true, photos: true },
+          select: {
+            id: true,
+            name: true,
+            department: true,
+            role: true,
+            photos: true,
+            isPremium: true,
+            activeCrown: true,
+            activeFrame: true,
+            activeBadge: true,
+          },
         },
       },
     });

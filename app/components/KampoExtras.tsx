@@ -2,6 +2,9 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { Crown, Coins, Sparkles } from "lucide-react";
+import { KampoShopModal, type ShopUser } from "./KampoShopModal";
+import { getShopItem } from "@/lib/shop";
 import {
   Shield,
   Camera,
@@ -30,6 +33,13 @@ export interface KampoUser {
   bio?: string | null;
   role?: string;
   isBanned?: boolean;
+  isPremium?: boolean;
+  coins?: number;
+  activeCrown?: string | null;
+  activeFrame?: string | null;
+  activeBadge?: string | null;
+  ownedItems?: string[];
+  boostedUntil?: string | null;
   intentMode?: string;
   hideSameDepartment?: boolean;
   interests?: string[];
@@ -297,19 +307,55 @@ export function AdminPanelModal({
                           </div>
                         )}
                       </div>
-                      {u.role !== "ADMIN" && (
+                      <div className="shrink-0 flex items-center gap-1 flex-wrap justify-end">
+                        <span className="text-[10px] px-1.5 py-1 rounded-lg bg-amber-400/10 text-amber-300 font-bold">
+                          {((u as unknown as { coins?: number }).coins ?? 0)} C
+                        </span>
                         <button
-                          onClick={() => runAction("TOGGLE_BAN", u.id)}
-                          className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[10px] font-semibold flex items-center gap-1 border ${
-                            u.isBanned
-                              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                              : "border-red-500/40 bg-red-500/15 text-red-300"
+                          onClick={() => runAction("TOGGLE_PREMIUM", u.id)}
+                          className={`rounded-lg px-2 py-1 text-[10px] font-semibold border ${
+                            (u as unknown as { isPremium?: boolean }).isPremium
+                              ? "border-amber-400/60 bg-amber-400/20 text-amber-200"
+                              : "border-white/15 bg-white/5 text-white/70 hover:text-white"
                           }`}
+                          title="VIP Ver / Al"
                         >
-                          <Ban className="w-3 h-3" />
-                          {u.isBanned ? "Aç" : "Banla"}
+                          {(u as unknown as { isPremium?: boolean }).isPremium ? "VIP ✓" : "VIP Ver"}
                         </button>
-                      )}
+                        <button
+                          onClick={() => runAction("ADD_COINS", u.id)}
+                          className="rounded-lg px-2 py-1 text-[10px] font-semibold border border-amber-400/35 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20"
+                          title="+500 Coin Ekle"
+                        >
+                          +500 C
+                        </button>
+                        {u.role !== "ADMIN" && (
+                          <>
+                            <button
+                              onClick={() => runAction("TOGGLE_BAN", u.id)}
+                              className={`rounded-lg px-2 py-1 text-[10px] font-semibold flex items-center gap-1 border ${
+                                u.isBanned
+                                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                                  : "border-red-500/40 bg-red-500/15 text-red-300"
+                              }`}
+                            >
+                              <Ban className="w-3 h-3" />
+                              {u.isBanned ? "Aç" : "Ban"}
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (window.confirm(`${u.name || u.email} hesabını kalıcı silmek istiyor musun?`)) {
+                                  runAction("DELETE_USER", u.id);
+                                }
+                              }}
+                              className="rounded-lg px-1.5 py-1 text-[10px] border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/25"
+                              title="Hesabı Kalıcı Sil"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -511,8 +557,50 @@ export function ProfileSettingsPanel({
 
   const avatar = user.photos?.[0];
 
+  const [shopOpen, setShopOpen] = useState(false);
+  const activeCrownItem = getShopItem(user.activeCrown);
+  const activeFrameItem = getShopItem(user.activeFrame);
+  const activeBadgeItem = getShopItem(user.activeBadge);
+
   return (
     <div className="space-y-4">
+      {/* Kampo Mağaza & VIP */}
+      <button
+        type="button"
+        onClick={() => setShopOpen(true)}
+        className="w-full rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-rose-500/15 px-4 py-3 flex items-center justify-between hover:brightness-110 transition"
+      >
+        <div className="flex items-center gap-2.5 text-left">
+          <span className="text-xl kampo-crown-float">👑</span>
+          <div>
+            <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+              <span>Kampo Mağaza & VIP</span>
+              {activeBadgeItem && (
+                <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${activeBadgeItem.previewClass}`}>
+                  {activeBadgeItem.icon}
+                </span>
+              )}
+            </div>
+            <div className="text-[10px] text-amber-100/75">
+              {user.role === "ADMIN"
+                ? "Admin Modu • Tüm taçlar, çerçeveler ve boost ücretsiz"
+                : `Hareketli taçlar, çerçeveler & boost • ${user.coins ?? 0} Coin`}
+            </div>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/40 px-2.5 py-1 text-[11px] font-bold text-amber-300">
+          <Coins className="w-3.5 h-3.5" />
+          {user.role === "ADMIN" ? "∞" : (user.coins ?? 0)}
+        </span>
+      </button>
+
+      <KampoShopModal
+        open={shopOpen}
+        onClose={() => setShopOpen(false)}
+        user={user as unknown as ShopUser}
+        onUserUpdated={(updated) => onUserUpdated(updated as unknown as KampoUser)}
+      />
+
       {user.role === "ADMIN" && (
         <button
           type="button"

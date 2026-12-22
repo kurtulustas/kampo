@@ -24,3 +24,35 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+
+/* === KAMPO VIP & HAREKETLİ TAÇ / ÇERÇEVE ANİMASYONLARI === */
+@keyframes kampo-crown-float {
+  0%, 100% { transform: translateY(0px) rotate(-4deg) scale(1); }
+  50% { transform: translateY(-5px) rotate(4deg) scale(1.12); }
+}
+@keyframes kampo-gold-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #facc15, 0 0 16px rgba(250, 204, 21, 0.75); }
+  50% { box-shadow: 0 0 0 3px #fde047, 0 0 28px rgba(251, 191, 36, 1); }
+}
+@keyframes kampo-fire-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #f97316, 0 0 16px rgba(239, 68, 68, 0.85); }
+  50% { box-shadow: 0 0 0 3px #ef4444, 0 0 30px rgba(249, 115, 22, 1); }
+}
+@keyframes kampo-cyber-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #d946ef, 0 0 18px rgba(192, 132, 252, 0.85); }
+  50% { box-shadow: 0 0 0 3px #38bdf8, 0 0 28px rgba(56, 189, 248, 0.95); }
+}
+.kampo-crown-float {
+  display: inline-block;
+  animation: kampo-crown-float 2.2s ease-in-out infinite;
+}
+.kampo-frame-gold {
+  animation: kampo-gold-glow 2s ease-in-out infinite;
+}
+.kampo-frame-fire {
+  animation: kampo-fire-glow 1.6s ease-in-out infinite;
+}
+.kampo-frame-cyber {
+  animation: kampo-cyber-glow 2.4s ease-in-out infinite;
+}
