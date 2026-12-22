@@ -1,4 +1,7 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
+import { TermsModal, AdminPanelModal, ProfileSettingsPanel, type KampoUser } from "./components/KampoExtras";
+import { Trash2 as KampoTrashIcon, Flag as KampoFlagIcon, Shield as KampoShieldIcon, FileText as KampoFileIcon } from "lucide-react";
 
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -26,6 +29,13 @@ import {
 type IntentMode = "DATING" | "STUDY_COFFEE" | "EVENT_BUDDY";
 
 interface DbUser {
+  photos?: string[];
+  role?: string;
+  isBanned?: boolean;
+  recoveryGmail?: string | null;
+  recoveryPhone?: string | null;
+  mfaEnabled?: boolean;
+  termsAcceptedAt?: string | null;
   id: string;
   email: string;
   university: string;
@@ -70,6 +80,7 @@ interface CampusProfile {
 }
 
 interface CampusNoteItem {
+  userId?: string;
   id: string;
   spot: string;
   content: string;
@@ -204,38 +215,9 @@ function BlindCountdownBadge() {
 const SLIDE_PRESETS: ProfileSlide[][] = [
   [
     {
-      image:
-        "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=900&q=85",
-      caption: "Kampüs akışı",
+      image: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20600%20800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%233A1016%22%2F%3E%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23190B0E%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230A0708%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22600%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22310%22%20r%3D%2268%22%20fill%3D%22%23ffffff%22%20fill-opacity%3D%220.06%22%2F%3E%3Cpath%20d%3D%22M180%20540c0-66%2054-110%20120-110s120%2044%20120%20110%22%20fill%3D%22%23ffffff%22%20fill-opacity%3D%220.05%22%2F%3E%3C%2Fsvg%3E",
+      caption: "Fotoğraf henüz eklenmedi",
       fallbackGradient: "from-[#5A1818] via-[#2B0E11] to-[#0E0A0B]",
-    },
-    {
-      image:
-        "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=900&q=85",
-      caption: "Kahve molası",
-      fallbackGradient: "from-[#6D2412] via-[#2A100C] to-[#0E0A0B]",
-    },
-  ],
-  [
-    {
-      image:
-        "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=900&q=85",
-      caption: "Kütüphane saati",
-      fallbackGradient: "from-[#6B1D14] via-[#260D0B] to-[#0E0A0B]",
-    },
-    {
-      image:
-        "https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?auto=format&fit=crop&w=900&q=85",
-      caption: "Filtre kahve",
-      fallbackGradient: "from-[#522014] via-[#220E0B] to-[#0E0A0B]",
-    },
-  ],
-  [
-    {
-      image:
-        "https://images.unsplash.com/photo-1519742866993-66d3cfef4bbd?auto=format&fit=crop&w=900&q=85",
-      caption: "Kampüs enerjisi",
-      fallbackGradient: "from-[#7A2315] via-[#2C0F0D] to-[#0E0A0B]",
     },
   ],
 ];
@@ -287,7 +269,16 @@ function mapDbUserToCampusProfile(
     online: true,
     instantMatch: true,
     autoReply: `Selam! ${name} ben, kampüste denk gelmemiz güzel oldu.`,
-    slides: SLIDE_PRESETS[stableSlideIndex(id)],
+    slides:
+      Array.isArray(u.photos) && u.photos.filter((x): x is string => typeof x === "string" && x.length > 0).length > 0
+        ? u.photos
+            .filter((x): x is string => typeof x === "string" && x.length > 0)
+            .map((img, idx) => ({
+              image: img,
+              caption: idx === 0 ? name : `${name} • ${idx + 1}`,
+              fallbackGradient: "from-[#5A1818] via-[#2B0E11] to-[#0E0A0B]",
+            }))
+        : SLIDE_PRESETS[stableSlideIndex(id)],
   };
 }
 
@@ -365,6 +356,28 @@ export default function HomePage() {
 
   // Kampüs Notları
   const [notes, setNotes] = useState<CampusNoteItem[]>([]);
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+
+  async function handleDeleteNote(noteId: string) {
+    const res = await fetch(`/api/notes?id=${encodeURIComponent(noteId)}`, { method: "DELETE" });
+    if (res.ok) {
+      setNotes((prev) => prev.filter((item) => item.id !== noteId));
+    }
+  }
+
+  async function handleReportNote(noteId: string) {
+    const reason = window.prompt("Bu notu neden bildiriyorsun? (ör. spam, hakaret, uygunsuz içerik)");
+    if (!reason || reason.trim().length < 3) return;
+    const res = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetType: "NOTE", targetId: noteId, reason: reason.trim() }),
+    });
+    if (res.ok) {
+      window.alert("Bildirimin yöneticilere iletildi.");
+    }
+  }
   const [noteSpot, setNoteSpot] = useState("Merkez Kütüphane");
   const [noteText, setNoteText] = useState("");
   const [postingNote, setPostingNote] = useState(false);
@@ -1121,10 +1134,41 @@ export default function HomePage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ad.soyad@stu.adu.edu.tr"
+                  placeholder="251001320 veya ad.soyad@stu.adu.edu.tr"
                   className="w-full rounded-2xl border border-white/10 bg-[#0A0708] py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-[#665B59] outline-none focus:border-[#E51926] focus:ring-2 focus:ring-[#E51926]/20 transition"
                 />
               </div>
+
+              {email.trim().length > 0 && !email.includes("@") && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setEmail(`${email.trim()}@stu.adu.edu.tr`)}
+                    className="rounded-xl border border-[#E51926]/40 bg-[#E51926]/15 px-3 py-1.5 text-[11px] font-medium text-[#FF9B85] hover:bg-[#E51926]/25 transition"
+                  >
+                    + {email.trim()}@stu.adu.edu.tr
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEmail(`${email.trim()}@adu.edu.tr`)}
+                    className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-[#BEB1AC] hover:text-white transition"
+                  >
+                    @adu.edu.tr
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between text-[11px] text-[#8E807C] px-1">
+                <span>Devam ederek kuralları kabul etmiş olursun.</span>
+                <button
+                  type="button"
+                  onClick={() => setTermsOpen(true)}
+                  className="text-[#FF7A59] hover:underline inline-flex items-center gap-1"
+                >
+                  <KampoFileIcon className="w-3 h-3" /> Sözleşme & KVKK
+                </button>
+              </div>
+              <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
 
               {error && (
                 <p className="rounded-xl bg-[#E51926]/15 border border-[#E51926]/35 px-3 py-2 text-xs text-[#FF8C7A]">
@@ -1157,7 +1201,7 @@ export default function HomePage() {
             <form onSubmit={handleVerifyOtp} className="space-y-4">
               <div className="rounded-2xl bg-white/4 border border-white/10 p-3.5 text-xs text-[#C2B5B0]">
                 <span className="text-[#FF6B4A] font-semibold">{universityCode}</span> kampüsü
-                tanımlandı. Terminaldeki gerçek 6 haneli kodu aşağıya gir.
+                tanımlandı. <strong className="text-white">{email}</strong> adresine gönderdiğimiz 6 haneli doğrulama kodunu aşağıya gir. (Gelen kutusu veya Spam klasörünü kontrol et.)
               </div>
               <input
                 type="text"
@@ -1955,18 +1999,64 @@ export default function HomePage() {
                       Henüz not bırakılmamış. İlk notu sen yaz!
                     </div>
                   ) : (
-                    notes.map((n) => (
-                      <div
-                        key={n.id}
-                        className="rounded-2xl border border-white/8 bg-white/3 p-4 space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-semibold text-[#FF7A59]">{n.spot}</span>
-                          <span className="text-[#8E807C]">{n.user?.name || "Kampüs Öğrencisi"}</span>
+                    notes.map((n) => {
+                      const noteUser = n.user as { id?: string; name?: string | null; role?: string; photos?: string[] } | undefined;
+                      const canDelete = Boolean(
+                        currentUser &&
+                          (currentUser.role === "ADMIN" ||
+                            currentUser.id === n.userId ||
+                            currentUser.id === noteUser?.id)
+                      );
+                      return (
+                        <div
+                          key={n.id}
+                          className="rounded-2xl border border-white/8 bg-white/3 p-4 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-[#FF7A59]">{n.spot}</span>
+                            <div className="flex items-center gap-2">
+                              {noteUser?.photos?.[0] && (
+                                <img
+                                  src={noteUser.photos[0]}
+                                  alt=""
+                                  className="w-5 h-5 rounded-full object-cover border border-white/15"
+                                />
+                              )}
+                              <span className="text-[#8E807C] flex items-center gap-1">
+                                {noteUser?.name || "Kampüs Öğrencisi"}
+                                {noteUser?.role === "ADMIN" && (
+                                  <span className="rounded bg-[#E51926]/25 px-1.5 py-0.5 text-[9px] font-bold text-[#FF8C7A]">
+                                    ADMIN
+                                  </span>
+                                )}
+                              </span>
+                              {canDelete ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteNote(n.id)}
+                                  className="text-red-400/80 hover:text-red-300 p-1 rounded-lg hover:bg-red-500/10 transition"
+                                  title="Notu Sil"
+                                >
+                                  <KampoTrashIcon className="w-3.5 h-3.5" />
+                                </button>
+                              ) : (
+                                currentUser && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleReportNote(n.id)}
+                                    className="text-[#8E807C] hover:text-[#FF7A59] p-1 rounded-lg hover:bg-white/5 transition"
+                                    title="Notu Bildir"
+                                  >
+                                    <KampoFlagIcon className="w-3 h-3" />
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-xs text-[#EDE3DD] leading-relaxed">{n.content}</p>
                         </div>
-                        <p className="text-xs text-[#EDE3DD] leading-relaxed">{n.content}</p>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -2190,18 +2280,36 @@ export default function HomePage() {
               <div className="flex-1 p-5 space-y-5 overflow-y-auto">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3.5">
-                    <KampoLogo size={54} />
+                    {currentUser?.photos?.[0] ? (
+                      <img
+                        src={currentUser.photos[0]}
+                        alt="Profil"
+                        className="w-14 h-14 rounded-2xl object-cover border border-[#E51926]/40 shadow-lg"
+                      />
+                    ) : (
+                      <KampoLogo size={54} />
+                    )}
                     <div>
-                      <h2 className="text-lg font-bold">
-                        {currentUser?.name
-                          ? `${currentUser.name}, ${currentUser.age || 20}`
-                          : "Kampüs Profilin"}
+                      <h2 className="text-lg font-bold flex items-center gap-1.5">
+                        <span>
+                          {currentUser?.name
+                            ? `${currentUser.name}, ${currentUser.age || 20}`
+                            : "Kampüs Profilin"}
+                        </span>
+                        {currentUser?.role === "ADMIN" && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E51926]/20 border border-[#E51926]/40 px-2 py-0.5 text-[10px] font-bold text-[#FF8C7A]">
+                            <KampoShieldIcon className="w-3 h-3" /> ADMIN
+                          </span>
+                        )}
                       </h2>
                       <p className="text-xs text-[#FF7A59] font-medium">
                         {currentUser?.department || `${universityCode} • .edu.tr Onaylı`}
                       </p>
                       {currentUser?.email && (
                         <p className="text-[11px] text-[#8E807C]">{currentUser.email}</p>
+                      )}
+                      {currentUser?.bio && (
+                        <p className="text-[11px] text-[#C2B5B0] mt-1 leading-snug">{currentUser.bio}</p>
                       )}
                     </div>
                   </div>
@@ -2267,6 +2375,66 @@ export default function HomePage() {
                 </div>
 
                 {currentUser && (
+                  <ProfileSettingsPanel
+                    user={currentUser as unknown as KampoUser}
+                    onUserUpdated={(u) => setCurrentUser(u as unknown as DbUser)}
+                    onOpenTerms={() => setTermsOpen(true)}
+                    onOpenAdmin={() => setAdminOpen(true)}
+                    onAccountDeleted={() => {
+                      setCurrentUser(null);
+                      setStep("email");
+                    }}
+                  />
+                )}
+
+                <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
+                <AdminPanelModal
+                  open={adminOpen}
+                  onClose={() => setAdminOpen(false)}
+                  onNotesChanged={() => fetchNotes()}
+                />
+
+                                {currentUser && (
+                  <ProfileSettingsPanel
+                    user={currentUser as unknown as KampoUser}
+                    onUserUpdated={(u) => setCurrentUser(u as unknown as DbUser)}
+                    onOpenTerms={() => setTermsOpen(true)}
+                    onOpenAdmin={() => setAdminOpen(true)}
+                    onAccountDeleted={() => {
+                      setCurrentUser(null);
+                      setStep("email");
+                    }}
+                  />
+                )}
+
+                <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
+                <AdminPanelModal
+                  open={adminOpen}
+                  onClose={() => setAdminOpen(false)}
+                  onNotesChanged={() => fetchNotes()}
+                />
+
+                                {currentUser && (
+                  <ProfileSettingsPanel
+                    user={currentUser as unknown as KampoUser}
+                    onUserUpdated={(u) => setCurrentUser(u as unknown as DbUser)}
+                    onOpenTerms={() => setTermsOpen(true)}
+                    onOpenAdmin={() => setAdminOpen(true)}
+                    onAccountDeleted={() => {
+                      setCurrentUser(null);
+                      setStep("email");
+                    }}
+                  />
+                )}
+
+                <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
+                <AdminPanelModal
+                  open={adminOpen}
+                  onClose={() => setAdminOpen(false)}
+                  onNotesChanged={() => fetchNotes()}
+                />
+
+                                {currentUser && (
                   <button
                     onClick={handleLogout}
                     className="w-full rounded-2xl border border-white/10 bg-white/3 py-3 text-xs font-medium text-[#BEB1AC] hover:text-white hover:border-[#E51926]/40 flex items-center justify-center gap-2 transition"

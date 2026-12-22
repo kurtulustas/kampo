@@ -26,30 +26,17 @@ export async function PATCH(req: NextRequest) {
         }
 
         const body = await req.json();
-
-        const data: {
-            name?: string;
-            age?: number;
-            faculty?: string;
-            department?: string;
-            bio?: string;
-            intentMode?: string;
-            hideSameDepartment?: boolean;
-            interests?: string[];
-            promptQuestion?: string;
-            promptAnswer?: string;
-            isOnboarded?: boolean;
-        } = {};
+        const data: Record<string, unknown> = {};
 
         if (typeof body.name === "string" && body.name.trim().length >= 2) {
-            data.name = body.name.trim();
+            data.name = body.name.trim().slice(0, 40);
         }
         if (typeof body.age === "number" && body.age >= 17 && body.age <= 35) {
             data.age = Math.floor(body.age);
         }
-        if (typeof body.faculty === "string") data.faculty = body.faculty.trim();
-        if (typeof body.department === "string") data.department = body.department.trim();
-        if (typeof body.bio === "string") data.bio = body.bio.trim();
+        if (typeof body.faculty === "string") data.faculty = body.faculty.trim().slice(0, 80);
+        if (typeof body.department === "string") data.department = body.department.trim().slice(0, 80);
+        if (typeof body.bio === "string") data.bio = body.bio.trim().slice(0, 280);
         if (
             typeof body.intentMode === "string" &&
             ["DATING", "STUDY_COFFEE", "EVENT_BUDDY"].includes(body.intentMode)
@@ -60,11 +47,53 @@ export async function PATCH(req: NextRequest) {
             data.hideSameDepartment = body.hideSameDepartment;
         }
         if (Array.isArray(body.interests)) {
-            data.interests = body.interests.filter((x: unknown): x is string => typeof x === "string");
+            data.interests = body.interests
+                .filter((x: unknown): x is string => typeof x === "string")
+                .slice(0, 12);
         }
-        if (typeof body.promptQuestion === "string") data.promptQuestion = body.promptQuestion.trim();
-        if (typeof body.promptAnswer === "string") data.promptAnswer = body.promptAnswer.trim();
+        if (Array.isArray(body.photos)) {
+            const validPhotos = body.photos
+                .filter(
+                    (x: unknown): x is string =>
+                        typeof x === "string" &&
+                        x.length < 650000 &&
+                        (x.startsWith("data:image/") || x.startsWith("https://"))
+                )
+                .slice(0, 4);
+            data.photos = validPhotos;
+        }
+        if (typeof body.promptQuestion === "string") data.promptQuestion = body.promptQuestion.trim().slice(0, 120);
+        if (typeof body.promptAnswer === "string") data.promptAnswer = body.promptAnswer.trim().slice(0, 200);
         if (typeof body.isOnboarded === "boolean") data.isOnboarded = body.isOnboarded;
+        if (body.acceptTerms === true) data.termsAcceptedAt = new Date();
+        if (typeof body.mfaEnabled === "boolean") data.mfaEnabled = body.mfaEnabled;
+
+        if (typeof body.recoveryGmail === "string") {
+            const g = body.recoveryGmail.trim().toLowerCase();
+            if (!g) {
+                data.recoveryGmail = null;
+            } else if (/^[^\s@]+@gmail\.com$/.test(g)) {
+                data.recoveryGmail = g;
+            } else {
+                return NextResponse.json({ error: "Geçerli bir @gmail.com adresi gir." }, { status: 400 });
+            }
+        }
+
+        if (typeof body.recoveryPhone === "string") {
+            const cleaned = body.recoveryPhone.replace(/[\s()-]/g, "");
+            if (!cleaned) {
+                data.recoveryPhone = null;
+            } else if (/^(\+90|0)?5\d{9}$/.test(cleaned)) {
+                const normalized = cleaned.startsWith("+90")
+                    ? cleaned
+                    : cleaned.startsWith("0")
+                      ? `+9${cleaned}`
+                      : `+90${cleaned}`;
+                data.recoveryPhone = normalized;
+            } else {
+                return NextResponse.json({ error: "Geçerli bir Türkiye cep telefonu gir (05XX...)." }, { status: 400 });
+            }
+        }
 
         const updatedUser = await prisma.user.update({
             where: { id: userId },
@@ -72,8 +101,33 @@ export async function PATCH(req: NextRequest) {
         });
 
         return NextResponse.json({ ok: true, user: updatedUser });
-    } catch (err) {
+    } catch (err: unknown) {
+        const prismaErr = err as { code?: string };
+        if (prismaErr?.code === "P2002") {
+            return NextResponse.json(
+                { error: "Bu Gmail veya telefon numarası başka bir hesaba bağlı." },
+                { status: 409 }
+            );
+        }
         console.error("[profile PATCH error]", err);
         return NextResponse.json({ error: "Profil güncellenemedi." }, { status: 500 });
+    }
+}
+
+export async function DELETE(req: NextRequest) {
+    try {
+        const userId = await getUserIdFromRequest(req);
+        if (!userId) {
+            return NextResponse.json({ error: "Oturum bulunamadı." }, { status: 401 });
+        }
+
+        await prisma.user.delete({ where: { id: userId } });
+
+        const res = NextResponse.json({ ok: true });
+        res.cookies.set("kampo_session", "", { path: "/", maxAge: 0 });
+        return res;
+    } catch (err) {
+        console.error("[profile DELETE error]", err);
+        return NextResponse.json({ error: "Hesap silinemedi." }, { status: 500 });
     }
 }

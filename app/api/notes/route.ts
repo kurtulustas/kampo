@@ -27,10 +27,10 @@ export async function GET(req: NextRequest) {
     const notes = await prisma.campusNote.findMany({
       where: { university },
       orderBy: { createdAt: "desc" },
-      take: 25,
+      take: 30,
       include: {
         user: {
-          select: { name: true, department: true },
+          select: { id: true, name: true, department: true, role: true, photos: true },
         },
       },
     });
@@ -50,8 +50,8 @@ export async function POST(req: NextRequest) {
     }
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return NextResponse.json({ error: "Kullanıcı bulunamadı." }, { status: 404 });
+    if (!user || user.isBanned) {
+      return NextResponse.json({ error: "Kullanıcı bulunamadı veya yetkisiz." }, { status: 403 });
     }
 
     const body = await req.json();
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
       },
       include: {
         user: {
-          select: { name: true, department: true },
+          select: { id: true, name: true, department: true, role: true, photos: true },
         },
       },
     });
@@ -84,5 +84,39 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("[notes POST error]", err);
     return NextResponse.json({ error: "Not kaydedilemedi." }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const userId = await getUserIdFromRequest(req);
+    if (!userId) {
+      return NextResponse.json({ error: "Giriş yapmalısın." }, { status: 401 });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      return NextResponse.json({ error: "Kullanıcı bulunamadı." }, { status: 404 });
+    }
+
+    const id = req.nextUrl.searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ error: "Silinecek not ID'si eksik." }, { status: 400 });
+    }
+
+    const note = await prisma.campusNote.findUnique({ where: { id } });
+    if (!note) {
+      return NextResponse.json({ error: "Not bulunamadı." }, { status: 404 });
+    }
+
+    if (note.userId !== user.id && user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Bu notu silme yetkin yok." }, { status: 403 });
+    }
+
+    await prisma.campusNote.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("[notes DELETE error]", err);
+    return NextResponse.json({ error: "Not silinemedi." }, { status: 500 });
   }
 }

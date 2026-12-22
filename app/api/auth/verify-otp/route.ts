@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { SignJWT } from "jose";
 import { prisma } from "@/lib/prisma";
 
+const ADMIN_EMAILS = ["251001320@stu.adu.edu.tr"];
+
 function extractUniversityFromEduTr(email: string): string {
     const domainPart = email.split("@")[1] || "";
     const withoutSuffix = domainPart.replace(/\.edu\.tr$/, "");
@@ -19,11 +21,20 @@ export async function POST(req: Request) {
         const body = await req.json();
         const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
         const code = typeof body?.code === "string" ? body.code.trim() : "";
+        const acceptTerms = body?.acceptTerms === true;
 
         if (!email.endsWith(".edu.tr") || !/^\d{6}$/.test(code)) {
             return NextResponse.json(
                 { error: "Geçerli bir .edu.tr e-postası ve 6 haneli doğrulama kodu gir." },
                 { status: 400 }
+            );
+        }
+
+        const existingUser = await prisma.user.findUnique({ where: { email } });
+        if (existingUser?.isBanned) {
+            return NextResponse.json(
+                { error: "Bu hesap topluluk kuralları gereği askıya alınmıştır." },
+                { status: 403 }
             );
         }
 
@@ -50,14 +61,22 @@ export async function POST(req: Request) {
         });
 
         const university = extractUniversityFromEduTr(email);
+        const isAdminEmail = ADMIN_EMAILS.includes(email);
 
         const user = await prisma.user.upsert({
             where: { email },
-            update: { isVerified: true, university },
+            update: {
+                isVerified: true,
+                university,
+                ...(isAdminEmail ? { role: "ADMIN" } : {}),
+                ...(acceptTerms && !existingUser?.termsAcceptedAt ? { termsAcceptedAt: new Date() } : {}),
+            },
             create: {
                 email,
                 university,
                 isVerified: true,
+                role: isAdminEmail ? "ADMIN" : "USER",
+                termsAcceptedAt: acceptTerms ? new Date() : null,
             },
         });
 
@@ -65,6 +84,7 @@ export async function POST(req: Request) {
             userId: user.id,
             email: user.email,
             university: user.university,
+            role: user.role,
         })
             .setProtectedHeader({ alg: "HS256" })
             .setIssuedAt()

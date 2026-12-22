@@ -8,24 +8,30 @@ datasource db {
 }
 
 model User {
-  id                 String   @id @default(cuid())
-  email              String   @unique
+  id                 String    @id @default(cuid())
+  email              String    @unique
   university         String
   faculty            String?
   department         String?
   name               String?
   age                Int?
   bio                String?
-  intentMode         String   @default("DATING") // DATING | STUDY_COFFEE | EVENT_BUDDY
-  hideSameDepartment Boolean  @default(true)
-  interests          String[] @default([])
-  photos             String[] @default([])
+  role               String    @default("USER") // USER | ADMIN
+  isBanned           Boolean   @default(false)
+  intentMode         String    @default("DATING") // DATING | STUDY_COFFEE | EVENT_BUDDY
+  hideSameDepartment Boolean   @default(true)
+  interests          String[]  @default([])
+  photos             String[]  @default([])
   promptQuestion     String?
   promptAnswer       String?
-  isVerified         Boolean  @default(false)
-  isOnboarded        Boolean  @default(false)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  isVerified         Boolean   @default(false)
+  isOnboarded        Boolean   @default(false)
+  termsAcceptedAt    DateTime?
+  recoveryGmail      String?   @unique
+  recoveryPhone      String?   @unique
+  mfaEnabled         Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   swipesSent     Swipe[]      @relation("SwipesSent")
   swipesReceived Swipe[]      @relation("SwipesReceived")
@@ -33,12 +39,14 @@ model User {
   matchesAsB     Match[]      @relation("MatchesAsB")
   messagesSent   Message[]
   campusNotes    CampusNote[]
+  reportsSent    Report[]     @relation("ReportsSent")
 }
 
 model OtpCode {
   id        String   @id @default(cuid())
   email     String
   code      String
+  purpose   String   @default("EDU_LOGIN") // EDU_LOGIN | LINK_GMAIL | LINK_PHONE | RECOVERY
   expiresAt DateTime
   used      Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -96,4 +104,18 @@ model CampusNote {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([university])
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  reporterId String
+  targetType String   // NOTE | USER | MESSAGE
+  targetId   String
+  reason     String
+  status     String   @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  createdAt  DateTime @default(now())
+
+  reporter User @relation("ReportsSent", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
