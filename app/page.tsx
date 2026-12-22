@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 import { TermsModal, AdminPanelModal, ProfileSettingsPanel, type KampoUser } from "./components/KampoExtras";
+import { getShopItem, parseBadges } from "@/lib/shop";
 import { Trash2 as KampoTrashIcon, Flag as KampoFlagIcon, Shield as KampoShieldIcon, FileText as KampoFileIcon } from "lucide-react";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -2279,23 +2280,43 @@ export default function HomePage() {
             {tab === "profile" && (
               <div className="flex-1 p-5 space-y-5 overflow-y-auto">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3.5">
-                    {currentUser?.photos?.[0] ? (
-                      <img
-                        src={currentUser.photos[0]}
-                        alt="Profil"
-                        className="w-14 h-14 rounded-2xl object-cover border border-[#E51926]/40 shadow-lg"
-                      />
-                    ) : (
-                      <KampoLogo size={54} />
-                    )}
+                  {(() => {
+                    const ku = currentUser as unknown as KampoUser | null;
+                    const crownItem = getShopItem(ku?.activeCrown);
+                    const frameItem = getShopItem(ku?.activeFrame);
+                    const badgeItems = parseBadges(ku?.activeBadge);
+                    return (
+                  <div className="flex items-center gap-3.5 pt-2">
+                    <div className="relative shrink-0">
+                      {crownItem && (
+                        <span className={`absolute -top-4 left-1/2 -translate-x-1/2 text-xl z-10 pointer-events-none ${crownItem.previewClass}`}>
+                          {crownItem.icon}
+                        </span>
+                      )}
+                      {currentUser?.photos?.[0] ? (
+                        <img
+                          src={currentUser.photos[0]}
+                          alt="Profil"
+                          className={`w-14 h-14 rounded-full object-cover shadow-lg ${frameItem ? frameItem.previewClass : "border border-[#E51926]/40"}`}
+                        />
+                      ) : (
+                        <div className={`rounded-full p-0.5 ${frameItem ? frameItem.previewClass : ""}`}>
+                          <KampoLogo size={54} />
+                        </div>
+                      )}
+                    </div>
                     <div>
-                      <h2 className="text-lg font-bold flex items-center gap-1.5">
+                      <h2 className="text-lg font-bold flex items-center gap-1.5 flex-wrap">
                         <span>
                           {currentUser?.name
                             ? `${currentUser.name}, ${currentUser.age || 20}`
                             : "Kampüs Profilin"}
                         </span>
+                        {badgeItems.map((b) => (
+                          <span key={b.id} className={`text-[10px] px-2 py-0.5 rounded-full ${b.previewClass}`}>
+                            {b.icon}
+                          </span>
+                        ))}
                         {currentUser?.role === "ADMIN" && (
                           <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E51926]/20 border border-[#E51926]/40 px-2 py-0.5 text-[10px] font-bold text-[#FF8C7A]">
                             <KampoShieldIcon className="w-3 h-3" /> ADMIN
@@ -2313,6 +2334,8 @@ export default function HomePage() {
                       )}
                     </div>
                   </div>
+                    );
+                  })()}
 
                   {savedToast && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[10px] text-emerald-300">

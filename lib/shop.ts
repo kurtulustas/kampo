@@ -83,7 +83,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     previewClass: "kampo-frame-cyber",
   },
 
-  // ÖZEL ROZETLER
+  // ÖZEL ROZETLER (ÇOKLU YAN YANA TAKILABİLİR)
   {
     id: "vip",
     category: "badge",
@@ -97,10 +97,10 @@ export const SHOP_ITEMS: ShopItem[] = [
   {
     id: "icon",
     category: "badge",
-    name: "Kampüs İkonu",
-    description: "Nabız ve Keşfet'te parlayan ateş rozeti.",
+    name: "En Gözde Rozeti",
+    description: "Kampüsün en çok dikkat çeken üyelerine özel ateş rozeti.",
     priceCoins: 180,
-    icon: "🔥 İKON",
+    icon: "🔥 EN GÖZDE",
     previewClass: "bg-gradient-to-r from-orange-500 to-rose-600 text-white font-bold",
   },
   {
@@ -144,4 +144,23 @@ export const COIN_PACKAGES = [
 export function getShopItem(id?: string | null): ShopItem | undefined {
   if (!id) return undefined;
   return SHOP_ITEMS.find((i) => i.id === id);
+}
+
+export function parseBadges(raw?: string | null): ShopItem[] {
+  if (!raw) return [];
+  const ids = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return ids
+    .map((id) => SHOP_ITEMS.find((i) => i.id === id && i.category === "badge"))
+    .filter((i): i is ShopItem => Boolean(i));
+}
+
+export function hasBadge(raw: string | null | undefined, id: string): boolean {
+  if (!raw) return false;
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .includes(id);
 }

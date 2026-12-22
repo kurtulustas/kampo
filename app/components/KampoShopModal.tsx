@@ -3,7 +3,7 @@
 
 import React, { useState } from "react";
 import { Crown, Sparkles, Coins, X, Check, Rocket, ShieldCheck } from "lucide-react";
-import { SHOP_ITEMS, COIN_PACKAGES, getShopItem, type ShopCategory } from "@/lib/shop";
+import { SHOP_ITEMS, COIN_PACKAGES, getShopItem, parseBadges, hasBadge, type ShopCategory } from "@/lib/shop";
 
 export interface ShopUser {
   id: string;
@@ -41,7 +41,7 @@ export function KampoShopModal({
   const owned = new Set(user.ownedItems || []);
   const activeCrownItem = getShopItem(user.activeCrown);
   const activeFrameItem = getShopItem(user.activeFrame);
-  const activeBadgeItem = getShopItem(user.activeBadge);
+  const activeBadges = parseBadges(user.activeBadge);
   const avatarUrl = user.photos?.[0];
 
   function showToast(msg: string) {
@@ -71,13 +71,13 @@ export function KampoShopModal({
     }
   }
 
-  async function handleUnequip(slot: "crown" | "frame" | "badge") {
-    setBusyId(`unequip_${slot}`);
+  async function handleUnequip(slot: "crown" | "frame" | "badge", itemId?: string) {
+    setBusyId(`unequip_${slot}_${itemId || ""}`);
     try {
       const res = await fetch("/api/shop", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "unequip", slot }),
+        body: JSON.stringify({ action: "unequip", slot, itemId }),
       });
       const data = await res.json();
       if (res.ok && data.user) {
@@ -94,7 +94,6 @@ export function KampoShopModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3">
       <div className="w-full max-w-md max-h-[88vh] flex flex-col rounded-3xl border border-amber-400/25 bg-[#120A0C] text-white shadow-2xl overflow-hidden">
-        {/* Header */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#2A1114] via-[#1B0D10] to-[#120A0C]">
           <div className="flex items-center gap-2">
             <Crown className="w-5 h-5 text-amber-400" />
@@ -119,9 +118,8 @@ export function KampoShopModal({
           </div>
         </div>
 
-        {/* Canlı Önizleme */}
         <div className="px-4 py-3.5 bg-white/[0.02] border-b border-white/10 flex items-center gap-4">
-          <div className="relative flex-shrink-0">
+          <div className="relative flex-shrink-0 mt-1">
             {activeCrownItem && (
               <span
                 className={`absolute -top-4 left-1/2 -translate-x-1/2 text-2xl z-10 pointer-events-none ${activeCrownItem.previewClass}`}
@@ -144,19 +142,19 @@ export function KampoShopModal({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="font-bold text-sm truncate">{user.name || "Öğrenci"}</span>
-              {activeBadgeItem && (
-                <span className={`text-[10px] px-2 py-0.5 rounded-full ${activeBadgeItem.previewClass}`}>
-                  {activeBadgeItem.icon}
+              {activeBadges.map((b) => (
+                <span key={b.id} className={`text-[10px] px-2 py-0.5 rounded-full ${b.previewClass}`}>
+                  {b.icon}
                 </span>
-              )}
+              ))}
               {isAdmin && (
                 <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 font-bold">
                   <ShieldCheck className="w-3 h-3" /> ADMIN
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-white/55 mt-0.5">
-              Kuşandığın taç, çerçeve ve rozet Keşfet ile Nabız&apos;da anında görünür.
+            <p className="text-[11px] text-white/55 mt-1">
+              Birden fazla rozeti aynı anda açıp profilinde yan yana sergileyebilirsin.
             </p>
           </div>
         </div>
@@ -167,7 +165,6 @@ export function KampoShopModal({
           </div>
         )}
 
-        {/* Sekmeler */}
         <div className="grid grid-cols-5 gap-1 p-2.5 border-b border-white/10 bg-black/20">
           {[
             { id: "crown", label: "Taçlar" },
@@ -190,7 +187,6 @@ export function KampoShopModal({
           ))}
         </div>
 
-        {/* İçerik */}
         <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
           {tab === "coins" ? (
             <div className="space-y-2.5">
@@ -239,9 +235,9 @@ export function KampoShopModal({
           ) : (
             visibleItems.map((item) => {
               const isEquipped =
-                user.activeCrown === item.id ||
-                user.activeFrame === item.id ||
-                user.activeBadge === item.id;
+                item.category === "badge"
+                  ? hasBadge(user.activeBadge, item.id)
+                  : user.activeCrown === item.id || user.activeFrame === item.id;
               const isFreeForMe = isAdmin || owned.has(item.id) || (isVip && item.vipFree);
               const lockedAdmin = item.adminOnly && !isAdmin;
 
@@ -259,7 +255,7 @@ export function KampoShopModal({
                       {item.category === "frame" ? (
                         <div className={`w-7 h-7 rounded-full bg-white/10 ${item.previewClass}`} />
                       ) : item.category === "badge" ? (
-                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${item.previewClass}`}>
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full text-center leading-tight ${item.previewClass}`}>
                           {item.icon}
                         </span>
                       ) : (
@@ -284,7 +280,7 @@ export function KampoShopModal({
                   {isEquipped ? (
                     <button
                       disabled={busyId !== null}
-                      onClick={() => handleUnequip(item.category as "crown" | "frame" | "badge")}
+                      onClick={() => handleUnequip(item.category as "crown" | "frame" | "badge", item.id)}
                       className="flex-shrink-0 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/25 flex items-center gap-1"
                     >
                       <Check className="w-3.5 h-3.5" /> Çıkar

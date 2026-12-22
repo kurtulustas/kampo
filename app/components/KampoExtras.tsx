@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Crown, Coins, Sparkles } from "lucide-react";
 import { KampoShopModal, type ShopUser } from "./KampoShopModal";
-import { getShopItem } from "@/lib/shop";
+import { getShopItem, parseBadges } from "@/lib/shop";
 import {
   Shield,
   Camera,
@@ -560,7 +560,7 @@ export function ProfileSettingsPanel({
   const [shopOpen, setShopOpen] = useState(false);
   const activeCrownItem = getShopItem(user.activeCrown);
   const activeFrameItem = getShopItem(user.activeFrame);
-  const activeBadgeItem = getShopItem(user.activeBadge);
+  const activeBadges = parseBadges(user.activeBadge);
 
   return (
     <div className="space-y-4">
@@ -575,11 +575,11 @@ export function ProfileSettingsPanel({
           <div>
             <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
               <span>Kampo Mağaza & VIP</span>
-              {activeBadgeItem && (
-                <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${activeBadgeItem.previewClass}`}>
-                  {activeBadgeItem.icon}
+              {activeBadges.map((b) => (
+                <span key={b.id} className={`text-[9px] px-1.5 py-0.5 rounded-full ${b.previewClass}`}>
+                  {b.icon}
                 </span>
-              )}
+              ))}
             </div>
             <div className="text-[10px] text-amber-100/75">
               {user.role === "ADMIN"

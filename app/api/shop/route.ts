@@ -61,12 +61,19 @@ export async function POST(req: NextRequest) {
 
     if (action === "unequip") {
       const slot = body?.slot as "crown" | "frame" | "badge";
-      const data =
-        slot === "crown"
-          ? { activeCrown: null }
-          : slot === "frame"
-          ? { activeFrame: null }
-          : { activeBadge: null };
+      if (slot === "badge") {
+        const current = (user.activeBadge || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const next = itemId ? current.filter((b) => b !== itemId) : [];
+        const updated = await prisma.user.update({
+          where: { id: user.id },
+          data: { activeBadge: next.length > 0 ? next.join(",") : null },
+        });
+        return NextResponse.json({ ok: true, user: updated });
+      }
+      const data = slot === "crown" ? { activeCrown: null } : { activeFrame: null };
       const updated = await prisma.user.update({ where: { id: user.id }, data });
       return NextResponse.json({ ok: true, user: updated });
     }
@@ -80,7 +87,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Bu ürün sadece Kampo yöneticilerine özeldir." }, { status: 403 });
     }
 
-    // BOOST (30 dk, Admin için 24 saat ücretsiz)
     if (item.category === "boost") {
       if (!isAdmin && user.coins < item.priceCoins) {
         return NextResponse.json(
@@ -116,12 +122,19 @@ export async function POST(req: NextRequest) {
       newOwned = Array.from(new Set([...user.ownedItems, item.id]));
     }
 
-    const equipData =
-      item.category === "crown"
-        ? { activeCrown: item.id }
-        : item.category === "frame"
-        ? { activeFrame: item.id }
-        : { activeBadge: item.id };
+    let equipData: Record<string, string> = {};
+    if (item.category === "crown") {
+      equipData = { activeCrown: item.id };
+    } else if (item.category === "frame") {
+      equipData = { activeFrame: item.id };
+    } else if (item.category === "badge") {
+      const existing = (user.activeBadge || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const merged = Array.from(new Set([...existing, item.id]));
+      equipData = { activeBadge: merged.join(",") };
+    }
 
     const updated = await prisma.user.update({
       where: { id: user.id },
@@ -135,7 +148,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       user: updated,
-      message: isAdmin ? "Admin ücretsiz kuşanıldı!" : alreadyOwned ? "Kuşanıldı!" : "Satın alındı ve kuşanıldı!",
+      message: isAdmin ? "Admin ücretsiz eklendi!" : alreadyOwned ? "Kuşanıldı!" : "Satın alındı ve kuşanıldı!",
     });
   } catch (err) {
     console.error("[shop POST error]", err);
