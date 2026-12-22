@@ -18,89 +18,17 @@ async function getUserIdFromRequest(req: NextRequest): Promise<string | null> {
   }
 }
 
-const SEED_CAMPUS_USERS = [
-  {
-    email: "defne.mimarlik@stu.adu.edu.tr",
-    university: "ADU",
-    faculty: "Mimarlık Fakültesi",
-    department: "İç Mimarlık • 3. Sınıf",
-    name: "Defne",
-    age: 21,
-    bio: "Stüdyo teslimlerinden sağ çıkabilirsem akşamüstü iyi bir kahve ve plansız bir yürüyüş her şeyi çözer.",
-    intentMode: "DATING",
-    hideSameDepartment: true,
-    interests: ["Gece Kahvesi", "Sinema", "Analog Fotoğraf"],
-    promptQuestion: "Beni bir saniyede kazanan detay",
-    promptAnswer: "Gürültülü mekanlar yerine loş ışıklı, müziği abartmayan köşe masaları seçmesi.",
-    isVerified: true,
-    isOnboarded: true,
-  },
-  {
-    email: "zeynep.muh@stu.adu.edu.tr",
-    university: "ADU",
-    faculty: "Mühendislik Fakültesi",
-    department: "Bilgisayar Müh. • 2. Sınıf",
-    name: "Zeynep",
-    age: 20,
-    bio: "Vize haftası kütüphanede sessiz masa kapmaca. Arada kulaklığı çıkarıp 15 dakika sohbet edecek biri fena olmaz.",
-    intentMode: "STUDY_COFFEE",
-    hideSameDepartment: true,
-    interests: ["Filtre Kahve", "Gece Kütüphanesi", "Müzik"],
-    promptQuestion: "Hafta sonu ideal planım",
-    promptAnswer: "Sabah geç kahvaltı, öğleden sonra yeni bir kafe keşfi, akşam film.",
-    isVerified: true,
-    isOnboarded: true,
-  },
-  {
-    email: "selin.iibf@stu.adu.edu.tr",
-    university: "ADU",
-    faculty: "İİBF",
-    department: "Uluslararası İlişkiler • 4. Sınıf",
-    name: "Selin",
-    age: 22,
-    bio: "Son seneyi sadece dersle geçirmek istemiyorum. Canlı müzik, akşam koşusu ya da ani İzmir planlarına varım.",
-    intentMode: "EVENT_BUDDY",
-    hideSameDepartment: true,
-    interests: ["Konser", "İspanyolca", "Koşu"],
-    promptQuestion: "Şu an dilimden düşmeyen enerji",
-    promptAnswer: "Gece sürüşünde camları açtıracak sert bass'lı parçalar.",
-    isVerified: true,
-    isOnboarded: true,
-  },
-];
-
 export async function GET(req: NextRequest) {
   try {
     const currentUserId = await getUserIdFromRequest(req);
     const { searchParams } = new URL(req.url);
     const intent = searchParams.get("intent") || "ALL";
 
-    let currentUser = currentUserId
+    const currentUser = currentUserId
       ? await prisma.user.findUnique({ where: { id: currentUserId } })
       : null;
 
     const targetUniversity = currentUser?.university || "ADU";
-
-    const existingCandidatesCount = await prisma.user.count({
-      where: {
-        university: targetUniversity,
-        isOnboarded: true,
-        ...(currentUser ? { id: { not: currentUser.id } } : {}),
-      },
-    });
-
-    if (existingCandidatesCount === 0) {
-      for (const seed of SEED_CAMPUS_USERS) {
-        await prisma.user.upsert({
-          where: { email: seed.email },
-          update: { isOnboarded: true, isVerified: true, university: targetUniversity },
-          create: { ...seed, university: targetUniversity },
-        });
-      }
-      if (currentUserId) {
-        currentUser = await prisma.user.findUnique({ where: { id: currentUserId } });
-      }
-    }
 
     const alreadySwipedIds = currentUser
       ? (
@@ -115,10 +43,11 @@ export async function GET(req: NextRequest) {
       where: {
         university: targetUniversity,
         isOnboarded: true,
+        isBanned: false,
         ...(currentUser ? { id: { notIn: [currentUser.id, ...alreadySwipedIds] } } : {}),
         ...(intent !== "ALL" ? { intentMode: intent } : {}),
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" },
     });
 
     const myDept = currentUser?.department?.toLowerCase().trim() || "";
