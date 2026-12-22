@@ -1134,7 +1134,7 @@ export default function HomePage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="251001320 veya ad.soyad@stu.adu.edu.tr"
+                  placeholder="ogrencino@stu.adu.edu.tr"
                   className="w-full rounded-2xl border border-white/10 bg-[#0A0708] py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-[#665B59] outline-none focus:border-[#E51926] focus:ring-2 focus:ring-[#E51926]/20 transition"
                 />
               </div>
@@ -2373,7 +2373,6 @@ export default function HomePage() {
                     })}
                   </div>
                 </div>
-
                 {currentUser && (
                   <ProfileSettingsPanel
                     user={currentUser as unknown as KampoUser}
@@ -2394,47 +2393,7 @@ export default function HomePage() {
                   onNotesChanged={() => fetchNotes()}
                 />
 
-                                {currentUser && (
-                  <ProfileSettingsPanel
-                    user={currentUser as unknown as KampoUser}
-                    onUserUpdated={(u) => setCurrentUser(u as unknown as DbUser)}
-                    onOpenTerms={() => setTermsOpen(true)}
-                    onOpenAdmin={() => setAdminOpen(true)}
-                    onAccountDeleted={() => {
-                      setCurrentUser(null);
-                      setStep("email");
-                    }}
-                  />
-                )}
-
-                <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
-                <AdminPanelModal
-                  open={adminOpen}
-                  onClose={() => setAdminOpen(false)}
-                  onNotesChanged={() => fetchNotes()}
-                />
-
-                                {currentUser && (
-                  <ProfileSettingsPanel
-                    user={currentUser as unknown as KampoUser}
-                    onUserUpdated={(u) => setCurrentUser(u as unknown as DbUser)}
-                    onOpenTerms={() => setTermsOpen(true)}
-                    onOpenAdmin={() => setAdminOpen(true)}
-                    onAccountDeleted={() => {
-                      setCurrentUser(null);
-                      setStep("email");
-                    }}
-                  />
-                )}
-
-                <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
-                <AdminPanelModal
-                  open={adminOpen}
-                  onClose={() => setAdminOpen(false)}
-                  onNotesChanged={() => fetchNotes()}
-                />
-
-                                {currentUser && (
+{currentUser && (
                   <button
                     onClick={handleLogout}
                     className="w-full rounded-2xl border border-white/10 bg-white/3 py-3 text-xs font-medium text-[#BEB1AC] hover:text-white hover:border-[#E51926]/40 flex items-center justify-center gap-2 transition"

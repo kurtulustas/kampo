@@ -59,9 +59,9 @@ export async function POST(req: NextRequest) {
       typeof body?.spot === "string" && body.spot.trim() ? body.spot.trim() : "Merkez Kampüs";
     const content = typeof body?.content === "string" ? body.content.trim() : "";
 
-    if (content.length < 3 || content.length > 240) {
+    if (content.length < 1 || content.length > 240) {
       return NextResponse.json(
-        { error: "Not 3 ile 240 karakter arasında olmalı." },
+        { error: "Not 1 ile 240 karakter arasında olmalı." },
         { status: 400 }
       );
     }
