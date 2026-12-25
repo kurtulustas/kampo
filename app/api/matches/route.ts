@@ -1,85 +1,90 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jwtVerify } from "jose";
+import { unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-
-function getSecretKey() {
-  const secret = process.env.JWT_SECRET || "kampo-dev-fallback-secret-key-change-in-prod";
-  return new TextEncoder().encode(secret);
-}
-
-async function getUserIdFromRequest(req: NextRequest): Promise<string | null> {
-  const token = req.cookies.get("kampo_session")?.value;
-  if (!token) return null;
-  try {
-    const { payload } = await jwtVerify(token, getSecretKey());
-    return typeof payload.userId === "string" ? payload.userId : null;
-  } catch {
-    return null;
-  }
-}
+import { SESSION_COOKIE_NAME, getSessionUser, serializePublicUser } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   try {
-    const userId = await getUserIdFromRequest(req);
-    if (!userId) {
-      return NextResponse.json({ matches: [] });
+    const currentUser = await getSessionUser(req);
+    if (!currentUser) {
+      const hasCookie = Boolean(req.cookies.get(SESSION_COOKIE_NAME)?.value);
+      return NextResponse.json(
+        { matches: [], ...(hasCookie ? { error: "Oturum süresi doldu." } : {}) },
+        { status: hasCookie ? 401 : 200 }
+      );
     }
 
-    const currentUser = await prisma.user.findUnique({ where: { id: userId } });
-    const myInterests = new Set(currentUser?.interests || []);
+    const myInterests = new Set(currentUser.interests || []);
 
-    const rawMatches = await prisma.match.findMany({
-      where: {
-        OR: [{ userAId: userId }, { userBId: userId }],
-      },
-      orderBy: { createdAt: "desc" },
-      include: {
-        userA: true,
-        userB: true,
-        messages: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
+    const [rawMatches, readStates] = await Promise.all([
+      prisma.match.findMany({
+        where: {
+          OR: [{ userAId: currentUser.id }, { userBId: currentUser.id }],
         },
-      },
-    });
+        orderBy: { createdAt: "desc" },
+        include: {
+          userA: true,
+          userB: true,
+          messages: {
+            orderBy: { createdAt: "desc" },
+            take: 25,
+          },
+        },
+      }),
+      prisma.matchReadState
+        .findMany({
+          where: { userId: currentUser.id },
+          select: { matchId: true, lastReadAt: true },
+        })
+        .catch(() => []),
+    ]);
 
-    const matches = rawMatches.map((m) => {
-      const other = m.userAId === userId ? m.userB : m.userA;
-      const common = other.interests.filter((tag) => myInterests.has(tag));
-      const baseScore = 76 + (((other.name?.length || 5) * 3) % 18);
-      const bonus = Math.min(common.length * 4, 12);
+    const readMap = new Map<string, Date>();
+    for (const rs of readStates) {
+      readMap.set(rs.matchId, rs.lastReadAt);
+    }
+
+    const visibleSorted = rawMatches
+      .filter((m) => {
+        const other = m.userAId === currentUser.id ? m.userB : m.userA;
+        return !other.isBanned;
+      })
+      .sort((a, b) => {
+        const aTs = (a.messages[0]?.createdAt ?? a.createdAt).getTime();
+        const bTs = (b.messages[0]?.createdAt ?? b.createdAt).getTime();
+        return bTs - aTs;
+      });
+
+    const matches = visibleSorted.map((m) => {
+      const other = m.userAId === currentUser.id ? m.userB : m.userA;
       const lastMessage = m.messages[0] || null;
+      const lastReadAt = readMap.get(m.id);
+
+      const unreadCount = m.messages.filter((msg) => {
+        if (msg.senderId === currentUser.id) return false;
+        if (!lastReadAt) return true;
+        return msg.createdAt.getTime() > lastReadAt.getTime();
+      }).length;
 
       return {
         matchId: m.id,
-        createdAt: m.createdAt,
+        createdAt: m.createdAt.toISOString(),
+        unreadCount,
         lastMessage: lastMessage
           ? {
               id: lastMessage.id,
               content: lastMessage.content,
               senderId: lastMessage.senderId,
-              createdAt: lastMessage.createdAt,
+              createdAt: lastMessage.createdAt.toISOString(),
             }
           : null,
-        otherUser: {
-          id: other.id,
-          name: other.name || "Öğrenci",
-          age: other.age || 20,
-          faculty: other.faculty || "Kampüs",
-          department: other.department || "Bölüm belirtilmedi",
-          university: other.university,
-          intentMode: other.intentMode,
-          bio: other.bio,
-          promptQuestion: other.promptQuestion,
-          promptAnswer: other.promptAnswer,
-          matchScore: Math.min(baseScore + bonus, 98),
-          commonInterests: common.length > 0 ? common : other.interests.slice(0, 3),
-        },
+        otherUser: serializePublicUser(other, myInterests),
       };
     });
 
     return NextResponse.json({ matches });
   } catch (err) {
+    unstable_rethrow(err);
     console.error("[matches GET error]", err);
     return NextResponse.json({ error: "Eşleşmeler alınamadı." }, { status: 500 });
   }

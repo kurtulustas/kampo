@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Kampo — Kampüs Özel Ağı",
+    name: "KAMPO — Kampüs Özel Ağı",
     short_name: "Kampo",
     description: "Sadece .edu.tr öğrencilerine özel kampüs eşleşme ve sosyal ağı.",
     start_url: "/",
     display: "standalone",
-    background_color: "#080607",
-    theme_color: "#D91424",
+    background_color: "#09090B",
+    theme_color: "#09090B",
     orientation: "portrait",
     icons: [
       {

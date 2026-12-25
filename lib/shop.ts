@@ -6,140 +6,261 @@ export interface ShopItem {
   name: string;
   description: string;
   priceCoins: number;
+  /** Editoryal rozet metni veya kısa kod (emoji içermez) */
   icon: string;
+  /** Ürün vitrini ve Hero Stage spot ışığı rengi */
+  accentHex: string;
   vipFree?: boolean;
   adminOnly?: boolean;
   previewClass: string;
 }
 
 export const SHOP_ITEMS: ShopItem[] = [
-  // HAREKETLİ TAÇLAR
+  // === KOLEKSİYONLUK SVG AVATAR DEKORASYONLARI (activeCrown — geriye dönük ID uyumlu) ===
   {
     id: "gold_crown",
     category: "crown",
-    name: "Kraliyet Altın Tacı",
-    description: "Profil fotoğrafının üzerinde süzülen parlak altın taç.",
+    name: "Yörünge (Orbit)",
+    description: "Avatarını 3B saran parlak turkuaz-lime yörünge halkası ve kuyruklu yıldız.",
     priceCoins: 150,
-    icon: "👑",
+    icon: "ORBIT",
+    accentHex: "#38BDF8",
     vipFree: true,
-    previewClass: "kampo-crown-float text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.9)]",
+    previewClass: "text-[#38BDF8]",
   },
   {
     id: "flame_crown",
     category: "crown",
-    name: "Alevli İmparator",
-    description: "Ateş efektli parlayan taç, Keşfet'te anında fark edilir.",
+    name: "Kıvılcım Halkası (Solar Flare)",
+    description: "Sıcak kehribar-mercan plazma yayları ve yükselen parlak kor kristalleri.",
     priceCoins: 250,
-    icon: "🔥",
-    previewClass: "kampo-crown-float text-orange-400 drop-shadow-[0_0_12px_rgba(249,115,22,0.95)]",
+    icon: "FLARE",
+    accentHex: "#FB923C",
+    previewClass: "text-orange-400",
   },
   {
     id: "cyber_halo",
     category: "crown",
-    name: "Mor Cyber Hale",
-    description: "Neon mor parıltılı süzülen özel hale.",
+    name: "Prizma Hale (Prism Halo)",
+    description: "Başının üzerinde süzülen parlak cam-mor ve turkuaz çift katmanlı hale.",
     priceCoins: 220,
-    icon: "✨",
-    previewClass: "kampo-crown-float text-fuchsia-300 drop-shadow-[0_0_12px_rgba(217,70,239,0.95)]",
+    icon: "PRISM",
+    accentHex: "#C084FC",
+    previewClass: "text-purple-400",
+  },
+  {
+    id: "night_owl",
+    category: "crown",
+    name: "Gece Kuşu (Nocturne)",
+    description: "Parlayan gümüş-altın hilal ve göz kırpan takımyıldız kristalleri.",
+    priceCoins: 180,
+    icon: "NOCTURNE",
+    accentHex: "#818CF8",
+    previewClass: "text-indigo-400",
+  },
+  {
+    id: "vinyl_vibe",
+    category: "crown",
+    name: "Lo-Fi Frekans (Audio Wave)",
+    description: "Neon zümrüt-turkuaz stüdyo kemeri ve canlı hareket eden ses spektrumu.",
+    priceCoins: 200,
+    icon: "LO-FI",
+    accentHex: "#2DD4BF",
+    previewClass: "text-teal-400",
   },
   {
     id: "founder_crown",
     category: "crown",
-    name: "Kurucu Elmas Tacı",
-    description: "Sadece Kampo Kurucusu ve Adminlere özel elmas taç.",
+    name: "Kurucu Mührü (Founder Apex)",
+    description: "Sadece Kampo Kurucusu ve Adminlere özel altın & buz elması kraliyet tacı.",
     priceCoins: 999,
-    icon: "💎",
+    icon: "APEX",
+    accentHex: "#FBBF24",
     adminOnly: true,
-    previewClass: "kampo-crown-float text-cyan-300 drop-shadow-[0_0_14px_rgba(34,211,238,0.95)]",
+    previewClass: "text-amber-300",
   },
 
-  // HAREKETLİ ÇERÇEVELER
+  // === HAREKETLİ AVATAR ÇERÇEVELERİ (activeFrame — geriye dönük ID uyumlu) ===
   {
     id: "gold_spin",
     category: "frame",
-    name: "Altın Aura Çerçeve",
-    description: "Profilinin etrafında parlayan altın halka.",
+    name: "Sıvı Krom (Liquid Chrome)",
+    description: "Akıcı konik ışık kırılmalarıyla dönen ayna parlaklığında platin halka.",
     priceCoins: 140,
-    icon: "🟡",
+    icon: "CHROME",
+    accentHex: "#E4E4E7",
     vipFree: true,
-    previewClass: "kampo-frame-gold",
+    previewClass: "kampo-frame-chrome",
   },
   {
     id: "fire_neon",
     category: "frame",
-    name: "Alevli Neon Halka",
-    description: "Nefes alan kırmızı-turuncu ateş çerçevesi.",
+    name: "Elektrik Lime (Volt Ring)",
+    description: "Nefes alan yüksek enerjili volt-zümrüt neon çerçeve.",
     priceCoins: 190,
-    icon: "🔴",
-    previewClass: "kampo-frame-fire",
+    icon: "VOLT",
+    accentHex: "#CCFF00",
+    previewClass: "kampo-frame-volt",
   },
   {
     id: "cyber_aura",
     category: "frame",
-    name: "Galaksi Neon Çerçeve",
-    description: "Mor-mavi geçişli dinamik neon aura.",
+    name: "Analog VHS / Glitch",
+    description: "Turkuaz ve kızıl-macenta RGB kromatik sapmalı siber halka.",
     priceCoins: 220,
-    icon: "🟣",
-    previewClass: "kampo-frame-cyber",
+    icon: "GLITCH",
+    accentHex: "#F43F5E",
+    previewClass: "kampo-frame-vhs",
+  },
+  {
+    id: "prism_glass",
+    category: "frame",
+    name: "Prizma Kırılması (Iridescent)",
+    description: "Çok renkli holografik spektrum geçişli kristal çerçeve.",
+    priceCoins: 240,
+    icon: "GLASS",
+    accentHex: "#C084FC",
+    previewClass: "kampo-frame-prism",
   },
 
-  // ÖZEL ROZETLER (ÇOKLU YAN YANA TAKILABİLİR)
+  // === BUZLU CAM / MÜCEVHER ÇOKLU ROZETLER (activeBadge — yan yana çoklu takılabilir) ===
   {
     id: "vip",
     category: "badge",
-    name: "VIP Rozeti",
-    description: "İsminin yanında parlayan altın VIP etiketi.",
+    name: "VIP Üye Rozeti",
+    description: "İsminin yanında parlayan şampanya-altın buzlu cam VIP etiketi.",
     priceCoins: 200,
-    icon: "👑 VIP",
+    icon: "VIP",
+    accentHex: "#FBBF24",
     vipFree: true,
-    previewClass: "bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-bold",
+    previewClass:
+      "bg-amber-400/14 border border-amber-300/45 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.14)]",
   },
   {
     id: "icon",
     category: "badge",
     name: "En Gözde Rozeti",
-    description: "Kampüsün en çok dikkat çeken üyelerine özel ateş rozeti.",
+    description: "Kampüsün en çok dikkat çeken profillerine özel mercan-kızıl mücevher rozet.",
     priceCoins: 180,
-    icon: "🔥 EN GÖZDE",
-    previewClass: "bg-gradient-to-r from-orange-500 to-rose-600 text-white font-bold",
+    icon: "EN GÖZDE",
+    accentHex: "#FB7185",
+    previewClass:
+      "bg-rose-500/15 border border-rose-400/45 text-rose-200 shadow-[0_0_10px_rgba(244,63,94,0.15)]",
   },
   {
     id: "diamond",
     category: "badge",
-    name: "Elit Üye",
-    description: "Mavi elmas parıltılı prestij rozeti.",
+    name: "Elit Kulüp Rozeti",
+    description: "Buz mavisi holografik kristal kesim prestij etiketi.",
     priceCoins: 300,
-    icon: "💎 ELİT",
-    previewClass: "bg-gradient-to-r from-cyan-400 to-blue-600 text-white font-bold",
+    icon: "ELİT",
+    accentHex: "#38BDF8",
+    previewClass:
+      "bg-sky-400/15 border border-sky-300/45 text-sky-200 shadow-[0_0_10px_rgba(56,189,248,0.15)]",
+  },
+  {
+    id: "night_badge",
+    category: "badge",
+    name: "Gece Kuşu Rozeti",
+    description: "Gece kampüsü ve kütüphane tayfasına özel safir-indigo rozet.",
+    priceCoins: 160,
+    icon: "GECE KUŞU",
+    accentHex: "#818CF8",
+    previewClass:
+      "bg-indigo-400/15 border border-indigo-300/40 text-indigo-200 shadow-[0_0_10px_rgba(129,140,248,0.14)]",
   },
   {
     id: "founder",
     category: "badge",
     name: "Kurucu Rozeti",
-    description: "Kampo kurucusuna özel parlayan rozet.",
+    description: "Kampo kurucusuna özel prizmatik altın-turkuaz apeks mührü.",
     priceCoins: 999,
-    icon: "⚡ KURUCU",
+    icon: "KURUCU",
+    accentHex: "#FBBF24",
     adminOnly: true,
-    previewClass: "bg-gradient-to-r from-red-500 via-amber-400 to-red-500 text-black font-extrabold",
+    previewClass:
+      "bg-gradient-to-r from-amber-400/18 via-sky-400/16 to-amber-400/18 border border-amber-300/55 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.2)]",
   },
 
-  // BOOST
+  // === BOOST ===
   {
     id: "spotlight_30",
     category: "boost",
     name: "30 Dk Spotlight Boost",
-    description: "Keşfet akışında kampüsteki herkesin en üstüne çık!",
+    description: "Keşfet akışında kampüsteki tüm öğrencilerin en üst sırasına yerleş.",
     priceCoins: 100,
-    icon: "🚀",
-    previewClass: "bg-gradient-to-r from-rose-500 to-amber-500 text-white",
+    icon: "BOOST",
+    accentHex: "#CCFF00",
+    previewClass: "bg-[#CCFF00]/15 border border-[#CCFF00]/45 text-[#CCFF00]",
   },
 ];
 
-export const COIN_PACKAGES = [
-  { id: "pack_200", coins: 200, priceTl: 49, label: "Başlangıç", popular: false },
-  { id: "pack_550", coins: 550, priceTl: 119, label: "Kampüs Popüler", popular: true },
-  { id: "pack_1400", coins: 1400, priceTl: 249, label: "Kraliyet Paketi", popular: false },
+export interface CoinPackage {
+  id: string;
+  coins: number;
+  bonusCoins?: number;
+  priceTl: number;
+  label: string;
+  popular: boolean;
+}
+
+export const COIN_PACKAGES: CoinPackage[] = [
+  { id: "pack_200", coins: 200, priceTl: 49, label: "Başlangıç Paketi", popular: false },
+  {
+    id: "pack_550",
+    coins: 550,
+    bonusCoins: 50,
+    priceTl: 119,
+    label: "Kampüs Popüler",
+    popular: true,
+  },
+  {
+    id: "pack_1400",
+    coins: 1400,
+    bonusCoins: 200,
+    priceTl: 249,
+    label: "Koleksiyoner Paketi",
+    popular: false,
+  },
 ];
+
+export const VIP_PLAN = {
+  id: "vip_monthly",
+  name: "Kampo VIP All-Access",
+  priceTl: 149,
+  periodLabel: "Aylık",
+  badge: "ALL-ACCESS",
+  perks: [
+    "Seni Beğenenler listesini bulanıklık olmadan gör ve tek dokunuşla eşleş",
+    "Sınırsız ücretsiz Altın Not paylaşımı (her notta 30 Coin tasarruf)",
+    "Yörünge (Orbit), Sıvı Krom Çerçeve ve VIP Rozeti anında ücretsiz",
+    "Keşfet akışında öncelikli görünürlük ve metalik isim ışıltısı",
+  ],
+};
+
+export const GOLDEN_NOTE_COST = 30;
+
+export function getPaymentCheckoutUrl(
+  itemKey: string,
+  userEmail?: string | null
+): string | null {
+  const vipUrl = process.env.NEXT_PUBLIC_VIP_PAYMENT_URL?.trim();
+  const baseUrl = process.env.NEXT_PUBLIC_PAYMENT_URL?.trim();
+
+  const target = itemKey === "vip_monthly" && vipUrl ? vipUrl : baseUrl;
+  if (!target) return null;
+
+  try {
+    const url = new URL(target);
+    url.searchParams.set("plan", itemKey);
+    if (userEmail) {
+      url.searchParams.set("email", userEmail);
+    }
+    return url.toString();
+  } catch {
+    return target;
+  }
+}
 
 export function getShopItem(id?: string | null): ShopItem | undefined {
   if (!id) return undefined;

@@ -1,33 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
 import { SHOP_ITEMS, getShopItem } from "@/lib/shop";
-
-function getSecretKey() {
-  const secret = process.env.JWT_SECRET || "kampo-dev-fallback-secret-key-change-in-prod";
-  return new TextEncoder().encode(secret);
-}
-
-async function getUserIdFromRequest(req: NextRequest): Promise<string | null> {
-  const token = req.cookies.get("kampo_session")?.value;
-  if (!token) return null;
-  try {
-    const { payload } = await jwtVerify(token, getSecretKey());
-    return typeof payload.userId === "string" ? payload.userId : null;
-  } catch {
-    return null;
-  }
-}
+import { getSessionUser } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
-  const userId = await getUserIdFromRequest(req);
-  if (!userId) {
+  const user = await getSessionUser(req);
+  if (!user) {
     return NextResponse.json({ error: "Giriş yapmalısın." }, { status: 401 });
   }
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) {
-    return NextResponse.json({ error: "Kullanıcı bulunamadı." }, { status: 404 });
-  }
+
   return NextResponse.json({
     items: SHOP_ITEMS,
     wallet: {
@@ -45,13 +26,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = await getUserIdFromRequest(req);
-    if (!userId) {
+    const user = await getSessionUser(req);
+    if (!user) {
       return NextResponse.json({ error: "Giriş yapmalısın." }, { status: 401 });
-    }
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.isBanned) {
-      return NextResponse.json({ error: "Yetkisiz işlem." }, { status: 403 });
     }
 
     const body = await req.json();
@@ -84,7 +61,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (item.adminOnly && !isAdmin) {
-      return NextResponse.json({ error: "Bu ürün sadece Kampo yöneticilerine özeldir." }, { status: 403 });
+      return NextResponse.json(
+        { error: "Bu ürün sadece Kampo yöneticilerine özeldir." },
+        { status: 403 }
+      );
     }
 
     if (item.category === "boost") {
@@ -102,11 +82,15 @@ export async function POST(req: NextRequest) {
           boostedUntil: new Date(Date.now() + durationMs),
         },
       });
-      return NextResponse.json({ ok: true, user: updated, message: "Spotlight Boost aktif!" });
+      return NextResponse.json({
+        ok: true,
+        user: updated,
+        message: isAdmin ? "Admin 24 Saat Spotlight Boost aktif!" : "30 Dk Spotlight Boost aktif!",
+      });
     }
 
     const alreadyOwned =
-      isAdmin || user.ownedItems.includes(item.id) || (user.isPremium && item.vipFree);
+      isAdmin || user.ownedItems.includes(item.id) || Boolean(user.isPremium && item.vipFree);
 
     let newCoins = user.coins;
     let newOwned = user.ownedItems;
@@ -148,7 +132,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       user: updated,
-      message: isAdmin ? "Admin ücretsiz eklendi!" : alreadyOwned ? "Kuşanıldı!" : "Satın alındı ve kuşanıldı!",
+      message: isAdmin
+        ? "Admin ücretsiz kuşanıldı!"
+        : alreadyOwned
+          ? "Kuşanıldı!"
+          : "Satın alındı ve kuşanıldı!",
     });
   } catch (err) {
     console.error("[shop POST error]", err);

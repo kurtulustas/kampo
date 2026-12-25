@@ -40,13 +40,22 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  swipesSent     Swipe[]      @relation("SwipesSent")
-  swipesReceived Swipe[]      @relation("SwipesReceived")
-  matchesAsA     Match[]      @relation("MatchesAsA")
-  matchesAsB     Match[]      @relation("MatchesAsB")
-  messagesSent   Message[]
-  campusNotes    CampusNote[]
-  reportsSent    Report[]     @relation("ReportsSent")
+  swipesSent       Swipe[]           @relation("SwipesSent")
+  swipesReceived   Swipe[]           @relation("SwipesReceived")
+  matchesAsA       Match[]           @relation("MatchesAsA")
+  matchesAsB       Match[]           @relation("MatchesAsB")
+  messagesSent     Message[]
+  campusNotes      CampusNote[]
+  reportsSent      Report[]          @relation("ReportsSent")
+  noteReactions    NoteReaction[]
+  matchReadStates  MatchReadState[]
+  streakState      UserStreak?
+  referredClaim    ReferralClaim?    @relation("ReferredClaim")
+  referralsEarned  ReferralClaim[]   @relation("ReferrerClaims")
+  blindQueueEntry  BlindQueueEntry?  @relation("UserBlindQueue")
+  blindSessionsAsA BlindSession[]    @relation("BlindSessionsAsA")
+  blindSessionsAsB BlindSession[]    @relation("BlindSessionsAsB")
+  blindMessages    BlindMessage[]    @relation("UserBlindMessages")
 }
 
 model OtpCode {
@@ -80,9 +89,10 @@ model Match {
   userBId   String
   createdAt DateTime @default(now())
 
-  userA    User      @relation("MatchesAsA", fields: [userAId], references: [id], onDelete: Cascade)
-  userB    User      @relation("MatchesAsB", fields: [userBId], references: [id], onDelete: Cascade)
-  messages Message[]
+  userA      User             @relation("MatchesAsA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB      User             @relation("MatchesAsB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages   Message[]
+  readStates MatchReadState[]
 
   @@unique([userAId, userBId])
 }
@@ -109,7 +119,8 @@ model CampusNote {
   isGolden   Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reactions NoteReaction[]
 
   @@index([university])
 }
@@ -126,4 +137,103 @@ model Report {
   reporter User @relation("ReportsSent", fields: [reporterId], references: [id], onDelete: Cascade)
 
   @@index([status])
+}
+
+// === YENİ KATMANSAL (ADDITIVE) LANSMAN & BÜYÜME MODELLERİ ===
+
+model NoteReaction {
+  id        String   @id @default(cuid())
+  noteId    String
+  userId    String
+  kind      String   // SPARK | JOIN | COFFEE
+  createdAt DateTime @default(now())
+
+  note CampusNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([noteId, userId, kind])
+  @@index([noteId])
+}
+
+model MatchReadState {
+  id         String   @id @default(cuid())
+  matchId    String
+  userId     String
+  lastReadAt DateTime @default(now())
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
+  @@index([userId])
+}
+
+model UserStreak {
+  userId        String    @id
+  streak        Int       @default(0)
+  lastClaimedAt DateTime?
+  lastActiveAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ReferralClaim {
+  referredUserId String   @id
+  referrerUserId String
+  coinsAwarded   Int      @default(50)
+  createdAt      DateTime @default(now())
+
+  referredUser User @relation("ReferredClaim", fields: [referredUserId], references: [id], onDelete: Cascade)
+  referrerUser User @relation("ReferrerClaims", fields: [referrerUserId], references: [id], onDelete: Cascade)
+
+  @@index([referrerUserId])
+}
+
+model BlindQueueEntry {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  university         String
+  department         String?
+  hideSameDepartment Boolean  @default(true)
+  joinedAt           DateTime @default(now())
+
+  user User @relation("UserBlindQueue", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([university, joinedAt])
+}
+
+model BlindSession {
+  id          String   @id @default(cuid())
+  university  String
+  userAId     String
+  userBId     String
+  aliasA      String
+  aliasB      String
+  icebreaker  String
+  userAReveal Boolean  @default(false)
+  userBReveal Boolean  @default(false)
+  status      String   @default("ACTIVE") // ACTIVE | REVEALED | ENDED
+  matchId     String?
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  userA    User           @relation("BlindSessionsAsA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User           @relation("BlindSessionsAsB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages BlindMessage[]
+
+  @@index([userAId, status])
+  @@index([userBId, status])
+}
+
+model BlindMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  senderId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  session BlindSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender  User         @relation("UserBlindMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
 }

@@ -1,12 +1,8 @@
 import { NextResponse } from "next/server";
+import { clearSessionCookie } from "@/lib/auth";
 
 export async function POST() {
-    const res = NextResponse.json({ ok: true });
-    res.cookies.set("kampo_session", "", {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 0,
-    });
-    return res;
+  const res = NextResponse.json({ ok: true });
+  clearSessionCookie(res);
+  return res;
 }

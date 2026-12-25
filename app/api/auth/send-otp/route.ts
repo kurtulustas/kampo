@@ -1,19 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { prisma } from "@/lib/prisma";
-
-function extractUniversityFromEduTr(email: string): string | null {
-  const normalized = email.trim().toLowerCase();
-  if (!normalized.endsWith(".edu.tr")) return null;
-
-  const domainPart = normalized.split("@")[1];
-  if (!domainPart) return null;
-
-  const withoutSuffix = domainPart.replace(/\.edu\.tr$/, "");
-  const segments = withoutSuffix.split(".").filter(Boolean);
-  const code = segments[segments.length - 1];
-  return code ? code.toUpperCase() : null;
-}
+import { extractUniversityFromEduTr } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
@@ -31,6 +19,14 @@ export async function POST(req: Request) {
       );
     }
 
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser?.isBanned) {
+      return NextResponse.json(
+        { error: "Bu hesap topluluk kuralları gereği askıya alınmıştır." },
+        { status: 403 }
+      );
+    }
+
     await prisma.otpCode.updateMany({
       where: { email, used: false },
       data: { used: true },
@@ -43,8 +39,8 @@ export async function POST(req: Request) {
       data: { email, code, expiresAt },
     });
 
-    const resendKey = process.env.RESEND_API_KEY;
-    const fromEmail = process.env.RESEND_FROM_EMAIL || "Kampo <onboarding@resend.dev>";
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "Kampo <onboarding@resend.dev>";
 
     if (resendKey) {
       const resend = new Resend(resendKey);
@@ -53,13 +49,13 @@ export async function POST(req: Request) {
         to: email,
         subject: `Kampo Doğrulama Kodun: ${code}`,
         html: `
-          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#080607;color:#F8F4F0;padding:32px;border-radius:16px;max-width:420px;margin:0 auto;">
-            <h2 style="margin:0 0 8px;color:#FF3B30;">kampo</h2>
-            <p style="margin:0 0 20px;color:#BEB1AC;font-size:14px;">${universityCode} kampüs girişin için 6 haneli doğrulama kodun:</p>
-            <div style="font-size:32px;font-weight:800;letter-spacing:8px;background:#140E10;border:1px solid #2A1C20;padding:16px;text-align:center;border-radius:12px;color:#FFFFFF;">
+          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#09090B;color:#FAFAFA;padding:32px;border-radius:20px;border:1px solid rgba(255,255,255,0.1);max-width:420px;margin:0 auto;">
+            <div style="display:inline-block;background:#CCFF00;color:#09090B;font-weight:900;font-size:12px;letter-spacing:2px;padding:4px 10px;border-radius:999px;margin-bottom:14px;">KAMPO // ${universityCode}</div>
+            <p style="margin:0 0 20px;color:#A1A1AA;font-size:14px;">Kampüs girişin için 6 haneli tek kullanımlık doğrulama kodun:</p>
+            <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:10px;background:#111114;border:1px solid rgba(204,255,0,0.35);padding:18px;text-align:center;border-radius:14px;color:#CCFF00;">
               ${code}
             </div>
-            <p style="margin:18px 0 0;color:#8E807C;font-size:12px;">Bu kod 10 dakika geçerlidir. Giriş talebinde bulunmadıysan bu maili yoksayabilirsin.</p>
+            <p style="margin:18px 0 0;color:#71717A;font-size:12px;">Bu kod 10 dakika geçerlidir. Giriş talebinde bulunmadıysan bu e-postayı yoksayabilirsin.</p>
           </div>
         `,
       });
